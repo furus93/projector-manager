@@ -1,0 +1,16 @@
+# render.yaml - Render へのデプロイ設定ファイル
+# このファイルがあることで、Render が自動的にビルド・起動コマンドを認識します
+
+services:
+  - type: web
+    name: projector-manager
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: SUPABASE_URL
+        sync: false       # Renderの管理画面で手動入力してください
+      - key: SUPABASE_KEY
+        sync: false       # Renderの管理画面で手動入力してください
+      - key: APP_PASSWORD
+        sync: false       # Renderの管理画面で手動入力してください

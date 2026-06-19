@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>プロジェクター管理</title>
+  <style>
+    /* ===== リセット・基本設定 ===== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #f0f2f5;
+      color: #222;
+      min-height: 100dvh;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ===== 認証画面 ===== */
+    #auth-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      padding: 24px;
+      background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+    }
+    .auth-box {
+      background: white;
+      border-radius: 20px;
+      padding: 36px 28px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+    .auth-icon { font-size: 52px; margin-bottom: 12px; }
+    .auth-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #1a73e8;
+    }
+    .auth-subtitle { font-size: 14px; color: #666; margin-bottom: 28px; }
+    .auth-box input[type="password"] {
+      width: 100%;
+      padding: 16px;
+      font-size: 18px;
+      border: 2px solid #ddd;
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+      text-align: center;
+      letter-spacing: 4px;
+      margin-bottom: 14px;
+    }
+    .auth-box input[type="password"]:focus { border-color: #1a73e8; }
+    #auth-error {
+      color: #d32f2f;
+      font-size: 14px;
+      min-height: 20px;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    /* ===== 共通ボタン ===== */
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 16px;
+      font-size: 17px;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.5px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: #1a73e8; color: white; }
+    .btn-primary:hover { background: #1557b0; }
+    .btn-success { background: #2e7d32; color: white; }
+    .btn-success:hover { background: #1b5e20; }
+    .btn-outline {
+      background: white;
+      color: #1a73e8;
+      border: 2px solid #1a73e8;
+    }
+
+    /* ===== メインアプリ画面 ===== */
+    #app-screen { display: none; flex-direction: column; min-height: 100dvh; }
+
+    /* ヘッダー */
+    header {
+      background: #1a73e8;
+      color: white;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+    header h1 { font-size: 18px; font-weight: 700; flex: 1; }
+    .header-icon { font-size: 22px; }
+
+    /* タブコンテンツエリア */
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 14px 90px; /* 下にタブナビ分の余白 */
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ===== ボトムタブナビゲーション ===== */
+    .tab-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: white;
+      display: flex;
+      border-top: 1px solid #ddd;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+      z-index: 100;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px 2px 12px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 10px;
+      color: #888;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: color 0.15s;
+    }
+    .tab-btn .tab-icon { font-size: 22px; }
+    .tab-btn.active { color: #1a73e8; font-weight: 700; }
+
+    /* ===== セクションタイトル ===== */
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #555;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #e0e0e0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ===== プロジェクターカード（現在状況）===== */
+    .projector-card {
+      background: white;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      border-left: 5px solid #ccc;
+    }
+    .projector-card.status-lending  { border-left-color: #e53935; }
+    .projector-card.status-reserved { border-left-color: #f9a825; }
+    .projector-card.status-returned { border-left-color: #43a047; }
+    .projector-card.status-none     { border-left-color: #bbb; }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .card-name { font-size: 20px; font-weight: 800; }
+    .status-badge {
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .badge-lending  { background: #ffebee; color: #c62828; }
+    .badge-reserved { background: #fff8e1; color: #e65100; }
+    .badge-returned { background: #e8f5e9; color: #2e7d32; }
+    .badge-none     { background: #f5f5f5; color: #888; }
+
+    .card-info { display: flex; flex-direction: column; gap: 6px; }
+    .info-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .info-label {
+      color: #888;
+      min-width: 46px;
+      font-size: 12px;
+    }
+    .info-value { color: #222; font-weight: 600; }
+    .no-record { color: #aaa; font-size: 14px; font-style: italic; }
+
+    /* 最終更新日時 */
+    .card-updated {
+      font-size: 11px;
+      color: #aaa;
+      margin-top: 8px;
+      text-align: right;
+    }
+
+    /* ===== 新規記録フォーム ===== */
+    .form-card {
+      background: white;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .form-group { margin-bottom: 18px; }
+    .form-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      color: #444;
+      margin-bottom: 8px;
+    }
+    .form-label .required {
+      color: #e53935;
+      margin-left: 4px;
+      font-size: 12px;
+    }
+    .form-control {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+      background: #fafafa;
+      color: #222;
+      -webkit-appearance: none;
+    }
+    .form-control:focus { border-color: #1a73e8; background: white; }
+    .form-control::placeholder { color: #bbb; }
+
+    /* プロジェクター選択ボタン */
+    .projector-select { display: flex; gap: 10px; }
+    .proj-btn {
+      flex: 1;
+      padding: 16px 8px;
+      font-size: 16px;
+      font-weight: 700;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      background: white;
+      color: #888;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .proj-btn.selected {
+      border-color: #1a73e8;
+      background: #e8f0fe;
+      color: #1a73e8;
+    }
+    .proj-btn:active { transform: scale(0.96); }
+
+    /* 状態選択ボタン */
+    .status-select { display: flex; gap: 8px; flex-wrap: wrap; }
+    .status-btn {
+      flex: 1;
+      min-width: 90px;
+      padding: 14px 8px;
+      font-size: 15px;
+      font-weight: 700;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      background: white;
+      color: #888;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .status-btn:active { transform: scale(0.96); }
+    .status-btn.sel-lending  { border-color: #e53935; background: #ffebee; color: #c62828; }
+    .status-btn.sel-reserved { border-color: #f9a825; background: #fff8e1; color: #e65100; }
+    .status-btn.sel-returned { border-color: #43a047; background: #e8f5e9; color: #2e7d32; }
+
+    /* フォームのエラーメッセージ */
+    #form-error {
+      color: #d32f2f;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px;
+      background: #ffebee;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      display: none;
+    }
+    #form-success {
+      color: #2e7d32;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px;
+      background: #e8f5e9;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    /* ===== 履歴リスト ===== */
+    .history-item {
+      background: white;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .history-badge-wrap { flex-shrink: 0; padding-top: 2px; }
+    .history-info { flex: 1; }
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .history-proj { font-size: 15px; font-weight: 800; }
+    .history-user { font-size: 14px; color: #444; }
+    .history-meta { font-size: 12px; color: #888; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+    .history-meta span { display: flex; align-items: center; gap: 3px; }
+
+    /* ローディング表示 */
+    .loading {
+      text-align: center;
+      padding: 32px;
+      color: #aaa;
+      font-size: 15px;
+    }
+    .spinner {
+      display: inline-block;
+      width: 30px;
+      height: 30px;
+      border: 3px solid #e0e0e0;
+      border-top-color: #1a73e8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 更新ボタン */
+    .refresh-btn {
+      background: none;
+      border: 1.5px solid #1a73e8;
+      color: #1a73e8;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ===== 削除ボタン ===== */
+    .del-btn-sm {
+      background: none;
+      border: none;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .del-btn-sm:active { background: #ffebee; }
+    .schedule-del-btn {
+      margin-top: 6px;
+      width: 100%;
+      padding: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      border: 2px solid #e53935;
+      border-radius: 10px;
+      background: white;
+      color: #e53935;
+      cursor: pointer;
+    }
+    .schedule-del-btn:active { background: #ffebee; }
+
+    /* ===== アニメーション ===== */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.25s ease; }
+
+    /* ===== 未来予定バッジ（現在状況カード）===== */
+    .future-note {
+      font-size: 11px;
+      color: #7b61ff;
+      background: #f0edff;
+      border-radius: 6px;
+      padding: 4px 8px;
+      margin-top: 8px;
+      display: inline-block;
+    }
+
+    /* ===== 予定タブ ===== */
+    .schedule-item {
+      background: white;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.07);
+      border-left: 4px solid #7b61ff;
+    }
+    .schedule-date {
+      font-size: 13px;
+      color: #7b61ff;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .schedule-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .schedule-proj { font-size: 17px; font-weight: 800; }
+    .schedule-meta { font-size: 13px; color: #555; display: flex; flex-direction: column; gap: 3px; }
+    .schedule-edit-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      border: 2px solid #7b61ff;
+      border-radius: 10px;
+      background: white;
+      color: #7b61ff;
+      cursor: pointer;
+    }
+    .schedule-edit-btn:active { background: #f0edff; }
+
+    /* ===== 編集ボタン（カード内）===== */
+    .edit-btn {
+      margin-top: 14px;
+      width: 100%;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      border: 2px solid #1a73e8;
+      border-radius: 10px;
+      background: white;
+      color: #1a73e8;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .edit-btn:active { background: #e8f0fe; transform: scale(0.98); }
+
+    /* ===== 編集モーダル ===== */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 200;
+      align-items: flex-end; /* 画面下から出てくる（スマホ向け）*/
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: white;
+      border-radius: 20px 20px 0 0;
+      padding: 24px 20px 40px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to   { transform: translateY(0); }
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .modal-title { font-size: 18px; font-weight: 800; }
+    .modal-close {
+      background: #f0f2f5;
+      border: none;
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #modal-error {
+      color: #d32f2f;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px;
+      background: #ffebee;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== 認証画面 ===== -->
+  <div id="auth-screen">
+    <div class="auth-box">
+      <div class="auth-icon">🎥</div>
+      <div class="auth-title">プロジェクター管理</div>
+      <div class="auth-subtitle">合言葉を入力してください</div>
+      <p id="auth-error"></p>
+      <input
+        type="password"
+        id="password-input"
+        placeholder="合言葉"
+        autocomplete="current-password"
+      />
+      <button class="btn btn-primary" onclick="login()">ログイン</button>
+    </div>
+  </div>
+
+  <!-- ===== メインアプリ画面 ===== -->
+  <div id="app-screen">
+    <header>
+      <span class="header-icon">🎥</span>
+      <h1>プロジェクター管理</h1>
+    </header>
+
+    <div class="tab-content">
+
+      <!-- タブ①: 現在状況 -->
+      <div id="tab-status" class="tab-panel active">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div class="section-title" style="margin-bottom:0; border:none;">📊 現在の状況</div>
+          <button class="refresh-btn" onclick="loadStatus()">↻ 更新</button>
+        </div>
+        <div id="status-list">
+          <div class="loading"><div class="spinner"></div><br>読み込み中...</div>
+        </div>
+      </div>
+
+      <!-- タブ②: 新規記録 -->
+      <div id="tab-new" class="tab-panel">
+        <div class="section-title">✏️ 新規記録</div>
+        <div class="form-card">
+          <div id="form-error"></div>
+          <div id="form-success"></div>
+
+          <!-- プロジェクター選択 -->
+          <div class="form-group">
+            <label class="form-label">プロジェクター<span class="required">必須</span></label>
+            <div class="projector-select" id="projector-select">
+              <!-- JSで生成 -->
+            </div>
+          </div>
+
+          <!-- 使用者名 -->
+          <div class="form-group">
+            <label class="form-label" for="user-name">使用者名<span class="required">必須</span></label>
+            <input
+              type="text"
+              id="user-name"
+              class="form-control"
+              placeholder="例: 山田 太郎"
+              autocomplete="off"
+            />
+          </div>
+
+          <!-- 持ち帰り者名 -->
+          <div class="form-group">
+            <label class="form-label" for="holder-name">持ち帰り者名<span class="required">必須</span></label>
+            <input
+              type="text"
+              id="holder-name"
+              class="form-control"
+              placeholder="例: 鈴木 花子"
+              autocomplete="off"
+            />
+          </div>
+
+          <!-- 状態 -->
+          <div class="form-group">
+            <label class="form-label">状態<span class="required">必須</span></label>
+            <div class="status-select">
+              <button class="status-btn" data-status="貸出中" onclick="selectStatus(this)">🔴 貸出中</button>
+              <button class="status-btn" data-status="予約中" onclick="selectStatus(this)">🟡 予約中</button>
+              <button class="status-btn" data-status="返却済み" onclick="selectStatus(this)">🟢 返却済み</button>
+            </div>
+          </div>
+
+          <!-- 場所 -->
+          <div class="form-group">
+            <label class="form-label" for="location">場所<span class="required">必須</span></label>
+            <input
+              type="text"
+              id="location"
+              class="form-control"
+              placeholder="例: 第1会議室、体育館 など"
+              autocomplete="off"
+            />
+          </div>
+
+          <!-- 日時 -->
+          <div class="form-group">
+            <label class="form-label" for="used-at">使用日時<span class="required">必須</span></label>
+            <input
+              type="datetime-local"
+              id="used-at"
+              class="form-control"
+            />
+          </div>
+
+          <button class="btn btn-success" onclick="submitLog()">💾 保存する</button>
+        </div>
+      </div>
+
+      <!-- タブ③: 予定（未来のレコード）-->
+      <div id="tab-schedule" class="tab-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div class="section-title" style="margin-bottom:0; border:none;">📅 今後の予定</div>
+          <button class="refresh-btn" onclick="loadSchedule()">↻ 更新</button>
+        </div>
+        <div id="schedule-list">
+          <div class="loading"><div class="spinner"></div><br>読み込み中...</div>
+        </div>
+      </div>
+
+      <!-- タブ④: 履歴 -->
+      <div id="tab-history" class="tab-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div class="section-title" style="margin-bottom:0; border:none;">📋 利用履歴</div>
+          <button class="refresh-btn" onclick="loadHistory()">↻ 更新</button>
+        </div>
+        <div id="history-list">
+          <div class="loading"><div class="spinner"></div><br>読み込み中...</div>
+        </div>
+      </div>
+
+    </div><!-- /tab-content -->
+
+    <!-- ボトムタブナビゲーション -->
+    <nav class="tab-nav">
+      <button class="tab-btn active" onclick="switchTab('status', this)">
+        <span class="tab-icon">📊</span>現在状況
+      </button>
+      <button class="tab-btn" onclick="switchTab('new', this)">
+        <span class="tab-icon">✏️</span>新規記録
+      </button>
+      <button class="tab-btn" onclick="switchTab('schedule', this)">
+        <span class="tab-icon">📅</span>予定
+      </button>
+      <button class="tab-btn" onclick="switchTab('history', this)">
+        <span class="tab-icon">📋</span>履歴
+      </button>
+    </nav>
+  </div><!-- /app-screen -->
+
+  <!-- ===== 編集モーダル ===== -->
+  <div id="edit-modal" class="modal-overlay" onclick="closeModalOnOverlay(event)">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title" id="modal-proj-name">編集</span>
+        <button class="modal-close" onclick="closeEditModal()">✕</button>
+      </div>
+
+      <div id="modal-error"></div>
+
+      <!-- 使用者名 -->
+      <div class="form-group">
+        <label class="form-label">使用者名<span class="required">必須</span></label>
+        <input type="text" id="modal-user-name" class="form-control" placeholder="例: 山田 太郎" autocomplete="off" />
+      </div>
+
+      <!-- 持ち帰り者名 -->
+      <div class="form-group">
+        <label class="form-label">持ち帰り者名<span class="required">必須</span></label>
+        <input type="text" id="modal-holder-name" class="form-control" placeholder="例: 鈴木 花子" autocomplete="off" />
+      </div>
+
+      <!-- 状態 -->
+      <div class="form-group">
+        <label class="form-label">状態<span class="required">必須</span></label>
+        <div class="status-select">
+          <button class="status-btn" data-status="貸出中" onclick="selectModalStatus(this)">🔴 貸出中</button>
+          <button class="status-btn" data-status="予約中" onclick="selectModalStatus(this)">🟡 予約中</button>
+          <button class="status-btn" data-status="返却済み" onclick="selectModalStatus(this)">🟢 返却済み</button>
+        </div>
+      </div>
+
+      <!-- 場所 -->
+      <div class="form-group">
+        <label class="form-label">場所<span class="required">必須</span></label>
+        <input type="text" id="modal-location" class="form-control" placeholder="例: 第1会議室" autocomplete="off" />
+      </div>
+
+      <!-- 日時 -->
+      <div class="form-group">
+        <label class="form-label">使用日時<span class="required">必須</span></label>
+        <input type="datetime-local" id="modal-used-at" class="form-control" />
+      </div>
+
+      <button class="btn btn-success" onclick="submitEdit()">💾 更新する</button>
+    </div>
+  </div>
+
+
+<script>
+  // ===== 状態管理 =====
+  let selectedProjectorId = null;  // 選択中のプロジェクターID
+  let selectedStatus = null;        // 選択中の状態
+  let projectors = [];              // プロジェクター一覧（APIから取得）
+
+  // ===== セッション保持（リロードしても再ログイン不要）=====
+  // ページ読み込み時にすでにログイン済みなら認証画面をスキップする
+  if (sessionStorage.getItem('authenticated') === 'true') {
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display = 'flex';
+    init();
+  }
+
+  // ===== 認証処理 =====
+  async function login() {
+    const pw = document.getElementById('password-input').value;
+    const errEl = document.getElementById('auth-error');
+    errEl.textContent = '';
+
+    if (!pw) {
+      errEl.textContent = '合言葉を入力してください';
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw })
+      });
+
+      if (res.ok) {
+        // 認証成功 → ログイン状態を保存してアプリ画面を表示
+        sessionStorage.setItem('authenticated', 'true');
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'flex';
+        init();  // アプリ初期化
+      } else {
+        errEl.textContent = '合言葉が違います';
+        document.getElementById('password-input').value = '';
+      }
+    } catch (e) {
+      errEl.textContent = 'サーバーに接続できません。しばらく待ってから再試行してください。';
+    }
+  }
+
+  // Enterキーでもログインできるようにする
+  document.getElementById('password-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') login();
+  });
+
+  // 使用者名を入力してカーソルが離れたとき、持ち帰り者名が空なら自動補完する
+  document.getElementById('user-name').addEventListener('blur', () => {
+    const holderEl = document.getElementById('holder-name');
+    if (!holderEl.value.trim()) {
+      holderEl.value = document.getElementById('user-name').value.trim();
+    }
+  });
+  // モーダル内も同様
+  document.getElementById('modal-user-name').addEventListener('blur', () => {
+    const holderEl = document.getElementById('modal-holder-name');
+    if (!holderEl.value.trim()) {
+      holderEl.value = document.getElementById('modal-user-name').value.trim();
+    }
+  });
+
+  // ===== アプリ初期化 =====
+  async function init() {
+    await loadProjectors();
+    loadStatus();
+    setDefaultDateTime();
+  }
+
+  // プロジェクター一覧をAPIから取得し、フォームに表示する
+  async function loadProjectors() {
+    try {
+      const res = await fetch('/api/projectors');
+      projectors = await res.json();
+
+      // プロジェクター選択ボタンを生成
+      const container = document.getElementById('projector-select');
+      container.innerHTML = '';
+      projectors.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'proj-btn';
+        btn.dataset.id = p.id;
+        btn.textContent = p.name;
+        btn.onclick = () => selectProjector(btn, p.id);
+        container.appendChild(btn);
+      });
+    } catch (e) {
+      console.error('プロジェクター取得エラー:', e);
+    }
+  }
+
+  // 日時フィールドに現在時刻をデフォルト設定する
+  function setDefaultDateTime() {
+    const now = new Date();
+    // datetime-local フィールドは "YYYY-MM-DDTHH:MM" 形式
+    const pad = n => String(n).padStart(2, '0');
+    const localStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    document.getElementById('used-at').value = localStr;
+  }
+
+  // ===== タブ切り替え =====
+  function switchTab(name, clickedBtn) {
+    // 全パネルを非表示にして、選択したものだけ表示
+    document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+    document.getElementById('tab-' + name).classList.add('active');
+    clickedBtn.classList.add('active');
+
+    // タブを開いたときにデータを読み込む
+    if (name === 'status')   loadStatus();
+    if (name === 'schedule') loadSchedule();
+    if (name === 'history')  loadHistory();
+  }
+
+  // ===== 現在状況の取得・表示 =====
+  async function loadStatus() {
+    const container = document.getElementById('status-list');
+    container.innerHTML = '<div class="loading"><div class="spinner"></div><br>読み込み中...</div>';
+
+    try {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+
+      container.innerHTML = '';
+      data.forEach(item => {
+        const p = item.projector;
+        const log = item.latest;
+        const isFuture = item.is_future;  // 表示中レコードが未来予定かどうか
+
+        // ステータスに応じたCSSクラスを決める
+        let statusClass = 'status-none';
+        let badgeClass = 'badge-none';
+        let statusText = '記録なし';
+        if (log) {
+          if (log.status === '貸出中')  { statusClass = 'status-lending';  badgeClass = 'badge-lending';  statusText = '🔴 貸出中'; }
+          if (log.status === '予約中')  { statusClass = 'status-reserved'; badgeClass = 'badge-reserved'; statusText = '🟡 予約中'; }
+          if (log.status === '返却済み') { statusClass = 'status-returned'; badgeClass = 'badge-returned'; statusText = '🟢 返却済み'; }
+        }
+
+        // カードのHTMLを生成
+        const card = document.createElement('div');
+        card.className = `projector-card ${statusClass} fade-in`;
+        // 編集ボタンを押したときに渡すデータをJSON化してdata属性に入れる
+        const logJson = log ? encodeURIComponent(JSON.stringify(log)) : '';
+        card.innerHTML = `
+          <div class="card-header">
+            <span class="card-name">${escapeHtml(p.name)}</span>
+            <span class="status-badge ${badgeClass}">${statusText}</span>
+          </div>
+          ${log ? `
+            <div class="card-info">
+              <div class="info-row">
+                <span class="info-label">👤 使用者</span>
+                <span class="info-value">${escapeHtml(log.user_name)}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">🏠 持帰り</span>
+                <span class="info-value">${log.holder_name ? escapeHtml(log.holder_name) : '―'}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">📍 場所</span>
+                <span class="info-value">${escapeHtml(log.location)}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">🕐 日時</span>
+                <span class="info-value">${formatDateTime(log.used_at)}</span>
+              </div>
+            </div>
+            ${isFuture ? `<span class="future-note">📅 直近の予定を表示中（過去の記録なし）</span>` : `<div class="card-updated">最終更新: ${formatDateTime(log.created_at)}</div>`}
+          ` : `<p class="no-record">まだ記録がありません</p>`}
+          <button class="edit-btn" onclick="openEditModal(${p.id}, '${escapeHtml(p.name)}', '${logJson}')">
+            ✏️ 状態を更新する
+          </button>
+        `;
+        container.appendChild(card);
+      });
+    } catch (e) {
+      container.innerHTML = '<div class="loading">⚠️ データを取得できませんでした</div>';
+    }
+  }
+
+  // ===== 履歴の取得・表示 =====
+  async function loadHistory() {
+    const container = document.getElementById('history-list');
+    container.innerHTML = '<div class="loading"><div class="spinner"></div><br>読み込み中...</div>';
+
+    try {
+      const res = await fetch('/api/logs');
+      const logs = await res.json();
+
+      if (logs.length === 0) {
+        container.innerHTML = '<div class="loading">まだ記録がありません</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      logs.forEach(log => {
+        // 状態バッジの色を決める
+        let badgeClass = 'badge-none';
+        if (log.status === '貸出中')  badgeClass = 'badge-lending';
+        if (log.status === '予約中')  badgeClass = 'badge-reserved';
+        if (log.status === '返却済み') badgeClass = 'badge-returned';
+
+        // プロジェクター名の取得（JOIN結果から）
+        const projName = log.projectors ? log.projectors.name : `ID:${log.projector_id}`;
+
+        const item = document.createElement('div');
+        item.className = 'history-item fade-in';
+        item.innerHTML = `
+          <div class="history-badge-wrap">
+            <span class="status-badge ${badgeClass}" style="display:block; text-align:center; font-size:12px;">${escapeHtml(log.status)}</span>
+          </div>
+          <div class="history-info">
+            <div class="history-top">
+              <span class="history-proj">${escapeHtml(projName)}</span>
+              <span class="history-user">👤 ${escapeHtml(log.user_name)}</span>
+            </div>
+            <div class="history-meta">
+              <span>🏠 ${log.holder_name ? escapeHtml(log.holder_name) : '―'}</span>
+              <span>📍 ${escapeHtml(log.location)}</span>
+              <span>🕐 ${formatDateTime(log.used_at)}</span>
+            </div>
+          </div>
+          <button class="del-btn-sm" onclick="deleteLog(${log.id}, loadHistory)" title="削除">🗑️</button>
+        `;
+        container.appendChild(item);
+      });
+    } catch (e) {
+      container.innerHTML = '<div class="loading">⚠️ データを取得できませんでした</div>';
+    }
+  }
+
+  // ===== フォーム操作 =====
+
+  // プロジェクター選択
+  function selectProjector(btn, id) {
+    document.querySelectorAll('.proj-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedProjectorId = id;
+  }
+
+  // 状態選択
+  function selectStatus(btn) {
+    document.querySelectorAll('.status-btn').forEach(b => {
+      b.classList.remove('sel-lending', 'sel-reserved', 'sel-returned');
+    });
+    const status = btn.dataset.status;
+    selectedStatus = status;
+    if (status === '貸出中')  btn.classList.add('sel-lending');
+    if (status === '予約中')  btn.classList.add('sel-reserved');
+    if (status === '返却済み') btn.classList.add('sel-returned');
+  }
+
+  // フォーム送信
+  async function submitLog() {
+    const errEl = document.getElementById('form-error');
+    const sucEl = document.getElementById('form-success');
+    errEl.style.display = 'none';
+    sucEl.style.display = 'none';
+
+    const userName            = document.getElementById('user-name').value.trim();
+    // 持ち帰り者名が空の場合は使用者名を自動的に使う
+    const holderName = document.getElementById('holder-name').value.trim() || userName;
+    const location   = document.getElementById('location').value.trim();
+    const usedAt     = document.getElementById('used-at').value;
+
+    // ===== フロントエンド側バリデーション =====
+    if (!selectedProjectorId) {
+      showError('プロジェクターを選択してください');
+      return;
+    }
+    if (!userName) {
+      showError('使用者名を入力してください');
+      return;
+    }
+    if (!selectedStatus) {
+      showError('状態を選択してください');
+      return;
+    }
+    if (!location) {
+      showError('場所を入力してください');
+      return;
+    }
+    if (!usedAt) {
+      showError('使用日時を選択してください');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projector_id: selectedProjectorId,
+          user_name: userName,
+          holder_name: holderName,
+          status: selectedStatus,
+          location: location,
+          used_at: usedAt
+        })
+      });
+
+      if (res.ok) {
+        // 保存成功 → フォームをリセットして成功メッセージを表示
+        sucEl.textContent = '✅ 保存しました！';
+        sucEl.style.display = 'block';
+        resetForm();
+        // 3秒後にメッセージを消す
+        setTimeout(() => { sucEl.style.display = 'none'; }, 3000);
+      } else {
+        const data = await res.json();
+        showError(data.detail || '保存に失敗しました');
+      }
+    } catch (e) {
+      showError('サーバーに接続できません。しばらく待ってから再試行してください。');
+    }
+  }
+
+  function showError(msg) {
+    const errEl = document.getElementById('form-error');
+    errEl.textContent = '⚠️ ' + msg;
+    errEl.style.display = 'block';
+  }
+
+  // フォームをリセットする
+  function resetForm() {
+    document.querySelectorAll('.proj-btn').forEach(b => b.classList.remove('selected'));
+    document.querySelectorAll('.status-btn').forEach(b => b.classList.remove('sel-lending', 'sel-reserved', 'sel-returned'));
+    document.getElementById('user-name').value = '';
+    document.getElementById('holder-name').value = '';
+    document.getElementById('location').value = '';
+    setDefaultDateTime();
+    selectedProjectorId = null;
+    selectedStatus = null;
+  }
+
+  // ===== 予定の取得・表示 =====
+
+  async function loadSchedule() {
+    const container = document.getElementById('schedule-list');
+    container.innerHTML = '<div class="loading"><div class="spinner"></div><br>読み込み中...</div>';
+
+    try {
+      const res = await fetch('/api/schedule');
+      const logs = await res.json();
+
+      if (logs.length === 0) {
+        container.innerHTML = '<div class="loading">今後の予定はありません</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      logs.forEach(log => {
+        const projName = log.projectors ? log.projectors.name : `ID:${log.projector_id}`;
+        let badgeClass = 'badge-none';
+        if (log.status === '貸出中')  badgeClass = 'badge-lending';
+        if (log.status === '予約中')  badgeClass = 'badge-reserved';
+        if (log.status === '返却済み') badgeClass = 'badge-returned';
+
+        // 編集ボタン用にログデータをJSON化
+        const logJson = encodeURIComponent(JSON.stringify(log));
+
+        const item = document.createElement('div');
+        item.className = 'schedule-item fade-in';
+        item.innerHTML = `
+          <div class="schedule-date">📅 ${formatDateTime(log.used_at)}</div>
+          <div class="schedule-top">
+            <span class="schedule-proj">${escapeHtml(projName)}</span>
+            <span class="status-badge ${badgeClass}" style="font-size:12px;">${escapeHtml(log.status)}</span>
+          </div>
+          <div class="schedule-meta">
+            <span>👤 使用者: ${escapeHtml(log.user_name)}</span>
+            <span>🏠 持ち帰り: ${log.holder_name ? escapeHtml(log.holder_name) : '―'}</span>
+            <span>📍 場所: ${escapeHtml(log.location)}</span>
+          </div>
+          <button class="schedule-edit-btn" onclick="openScheduleEditModal(${log.id}, '${escapeHtml(projName)}', '${logJson}')">
+            ✏️ この予定を編集する
+          </button>
+          <button class="schedule-del-btn" onclick="deleteLog(${log.id}, loadSchedule)">
+            🗑️ この予定を削除する
+          </button>
+        `;
+        container.appendChild(item);
+      });
+    } catch (e) {
+      container.innerHTML = '<div class="loading">⚠️ データを取得できませんでした</div>';
+    }
+  }
+
+  // ===== 編集モーダル =====
+
+  let modalProjectorId = null;  // 編集対象のプロジェクターID（新規作成時）
+  let modalLogId       = null;  // 編集対象のログID（既存レコード更新時）
+  let modalMode        = 'create'; // 'create'=新規ログ追加, 'update'=既存レコード上書き
+  let modalStatus = null;        // モーダル内で選択中の状態
+
+  // 予定タブから開く：既存レコードを上書き更新するモード
+  function openScheduleEditModal(logId, projectorName, logJson) {
+    modalMode = 'update';
+    modalLogId = logId;
+    modalProjectorId = null;
+    modalStatus = null;
+
+    document.getElementById('modal-proj-name').textContent = `📅 ${projectorName} の予定を編集`;
+    fillModalForm(logJson);
+    document.getElementById('modal-error').style.display = 'none';
+    document.getElementById('edit-modal').classList.add('open');
+  }
+
+  // 現在状況カードから開く：新しいログを追記するモード
+  function openEditModal(projectorId, projectorName, logJson) {
+    modalMode = 'create';
+    modalProjectorId = projectorId;
+    modalLogId = null;
+    modalStatus = null;
+
+    // モーダルのタイトルをプロジェクター名に設定
+    document.getElementById('modal-proj-name').textContent = `✏️ ${projectorName} を更新`;
+
+    fillModalForm(logJson);
+    document.getElementById('modal-error').style.display = 'none';
+    document.getElementById('edit-modal').classList.add('open');
+  }
+
+  // モーダルのフォームに初期値をセットする共通処理
+  function fillModalForm(logJson) {
+    const log = logJson ? JSON.parse(decodeURIComponent(logJson)) : null;
+    document.getElementById('modal-user-name').value   = log ? log.user_name   : '';
+    document.getElementById('modal-holder-name').value = log ? (log.holder_name || '') : '';
+    document.getElementById('modal-location').value    = log ? log.location    : '';
+
+    // 日時：既存ログがあればその値、なければ現在時刻
+    const pad = n => String(n).padStart(2, '0');
+    if (log && log.used_at) {
+      const d = new Date(log.used_at);
+      document.getElementById('modal-used-at').value =
+        `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    } else {
+      const now = new Date();
+      document.getElementById('modal-used-at').value =
+        `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    // 状態ボタンの選択状態をリセットして現在の状態をハイライト
+    document.querySelectorAll('#edit-modal .status-btn').forEach(b => {
+      b.classList.remove('sel-lending', 'sel-reserved', 'sel-returned');
+    });
+    if (log && log.status) {
+      const currentBtn = document.querySelector(`#edit-modal .status-btn[data-status="${log.status}"]`);
+      if (currentBtn) selectModalStatus(currentBtn);
+    }
+  }
+
+  // 編集モーダルを閉じる
+  function closeEditModal() {
+    document.getElementById('edit-modal').classList.remove('open');
+  }
+
+  // モーダルの背景（黒い部分）をタップしたときに閉じる
+  function closeModalOnOverlay(event) {
+    if (event.target === document.getElementById('edit-modal')) {
+      closeEditModal();
+    }
+  }
+
+  // モーダル内の状態ボタン選択
+  function selectModalStatus(btn) {
+    document.querySelectorAll('#edit-modal .status-btn').forEach(b => {
+      b.classList.remove('sel-lending', 'sel-reserved', 'sel-returned');
+    });
+    modalStatus = btn.dataset.status;
+    if (modalStatus === '貸出中')  btn.classList.add('sel-lending');
+    if (modalStatus === '予約中')  btn.classList.add('sel-reserved');
+    if (modalStatus === '返却済み') btn.classList.add('sel-returned');
+  }
+
+  // 編集内容を保存する（新しいログとして追記）
+  async function submitEdit() {
+    const errEl = document.getElementById('modal-error');
+    errEl.style.display = 'none';
+
+    const userName   = document.getElementById('modal-user-name').value.trim();
+    // 持ち帰り者名が空の場合は使用者名を自動的に使う
+    const holderName = document.getElementById('modal-holder-name').value.trim() || userName;
+    const location   = document.getElementById('modal-location').value.trim();
+    const usedAt     = document.getElementById('modal-used-at').value;
+
+    // バリデーション
+    if (!userName)    { errEl.textContent = '⚠️ 使用者名を入力してください'; errEl.style.display = 'block'; return; }
+    if (!modalStatus) { errEl.textContent = '⚠️ 状態を選択してください';         errEl.style.display = 'block'; return; }
+    if (!location)    { errEl.textContent = '⚠️ 場所を入力してください';          errEl.style.display = 'block'; return; }
+    if (!usedAt)      { errEl.textContent = '⚠️ 日時を選択してください';          errEl.style.display = 'block'; return; }
+
+    try {
+      let res;
+      if (modalMode === 'update') {
+        // 予定編集: 既存レコードを上書き（PATCH）
+        res = await fetch(`/api/logs/${modalLogId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            user_name:   userName,
+            holder_name: holderName,
+            status:      modalStatus,
+            location:    location,
+            used_at:     usedAt
+          })
+        });
+      } else {
+        // 現在状況の更新: 新しいログを追記（POST）
+        res = await fetch('/api/logs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projector_id: modalProjectorId,
+            user_name:    userName,
+            holder_name:  holderName,
+            status:       modalStatus,
+            location:     location,
+            used_at:      usedAt
+          })
+        });
+      }
+
+      if (res.ok) {
+        closeEditModal();
+        // 更新後に関係するタブを再読み込み
+        loadStatus();
+        loadSchedule();
+      } else {
+        const data = await res.json();
+        errEl.textContent = '⚠️ ' + (data.detail || '保存に失敗しました');
+        errEl.style.display = 'block';
+      }
+    } catch (e) {
+      errEl.textContent = '⚠️ サーバーに接続できません';
+      errEl.style.display = 'block';
+    }
+  }
+
+  // ===== 削除処理 =====
+
+  // logId: 削除するレコードのID / afterDelete: 削除後に呼ぶ再読み込み関数
+  async function deleteLog(logId, afterDelete) {
+    // 確認ダイアログ（誤操作防止）
+    const ok = confirm('このレコードを削除しますか？\n削除すると元に戻せません。');
+    if (!ok) return;
+
+    try {
+      const res = await fetch(`/api/logs/${logId}`, { method: 'DELETE' });
+      if (res.ok) {
+        afterDelete();      // 一覧を再読み込みして表示を更新
+        loadStatus();       // 現在状況も合わせて更新
+      } else {
+        alert('削除に失敗しました。もう一度お試しください。');
+      }
+    } catch (e) {
+      alert('サーバーに接続できません。');
+    }
+  }
+
+  // ===== ユーティリティ関数 =====
+
+  // 日時文字列を読みやすい形式に変換する（例: "2024-01-15T09:00" → "2024/01/15（月） 09:00"）
+  function formatDateTime(str) {
+    if (!str) return '―';
+    try {
+      const d = new Date(str);
+      const pad = n => String(n).padStart(2, '0');
+      const dow = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
+      return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())}（${dow}） ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    } catch {
+      return str;
+    }
+  }
+
+  // XSS対策: HTMLエスケープ
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+</script>
+</body>
+</html>
